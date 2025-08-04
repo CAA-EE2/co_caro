@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Cờ Caro 40x40</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            position: relative;
+            min-height: 100vh;
+            background-color: #f5f5f5;
+            overflow-x: hidden;
+        }
+        #main-container {
+            display: flex;
+            align-items: center;
+            gap: 200px; /* 10 ô x 20px = 200px */
+            margin: 20px 0;
+        }
+        #game-container {
+            max-width: 100%;
+            overflow: auto;
+            padding: 10px;
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(40, 20px);
+            grid-template-rows: repeat(40, 20px);
+            border: 1px solid #999;
+            z-index: 1;
+        }
+        .cell {
+            width: 20px;
+            height: 20px;
+            border: 1px solid #ddd;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #fff;
+        }
+        .cell:hover {
+            background-color: #f0f0f0;
+        }
+        .cell.x {
+            color: red;
+            font-weight: bold;
+        }
+        .cell.o {
+            color: blue;
+            font-weight: bold;
+        }
+        #message {
+            margin-top: 20px;
+            font-weight: bold;
+            font-size: 18px;
+            color: #333;
+        }
+        #timer {
+            margin-top: 10px;
+            font-size: 16px;
+            color: #555;
+        }
+        #restart-btn {
+            margin-top: 20px;
+            padding: 10px 25px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+        #restart-btn:hover {
+            background-color: #45a049;
+        }
+        .side-image {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            flex-shrink: 0;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <h1>Cờ Caro 40x40</h1>
+    
+    <div id="main-container">
+        <img class="side-image" src="1.jpg" alt="Left Image">
+        <div id="game-container">
+            <div id="game-board"></div>
+        </div>
+        <img class="side-image" src="2.jpg" alt="Right Image">
+    </div>
+    
+    <div id="message">Lượt của người chơi X</div>
+    <div id="timer">Thời gian: 0 giây</div>
+    <button id="restart-btn">Chơi lại</button>
+
+    <script>
+        const boardSize = 40;
+        const board = [];
+        let currentPlayer = 'X';
+        let gameActive = true;
+        let startTime = null;
+        let timerInterval = null;
+        const gameBoardDiv = document.getElementById('game-board');
+        const messageDiv = document.getElementById('message');
+        const timerDiv = document.getElementById('timer');
+        const restartBtn = document.getElementById('restart-btn');
+
+        function startGame() {
+            // Reset game state
+            gameActive = true;
+            currentPlayer = 'X';
+            board.length = 0;
+            gameBoardDiv.innerHTML = '';
+            messageDiv.textContent = `Lượt của người chơi ${currentPlayer}`;
+            restartBtn.style.display = 'none';
+
+            // Initialize board
+            createBoard();
+
+            // Start timer
+            startTime = performance.now();
+            timerDiv.textContent = `Thời gian: 0 giây`;
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        function updateTimer() {
+            if (!gameActive) return;
+            const elapsed = (performance.now() - startTime) / 1000;
+            timerDiv.textContent = `Thời gian: ${Math.floor(elapsed)} giây`;
+        }
+
+        function createBoard() {
+            for (let i = 0; i < boardSize; i++) {
+                board[i] = Array(boardSize).fill('');
+                for (let j = 0; j < boardSize; j++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    cell.addEventListener('click', handleCellClick);
+                    gameBoardDiv.appendChild(cell);
+                }
+            }
+        }
+
+        function handleCellClick(event) {
+            if (!gameActive) return;
+
+            const cell = event.target;
+            const row = parseInt(cell.dataset.row);
+            const col = parseInt(cell.dataset.col);
+
+            if (board[row][col] === '') {
+                board[row][col] = currentPlayer;
+                cell.textContent = currentPlayer;
+                cell.classList.add(currentPlayer.toLowerCase());
+                if (checkWin(row, col)) {
+                    declareWinner();
+                } else if (isBoardFull()) {
+                    declareDraw();
+                } else {
+                    switchPlayer();
+                }
+            }
+        }
+
+        function switchPlayer() {
+            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            messageDiv.textContent = `Lượt của người chơi ${currentPlayer}`;
+        }
+
+        function checkWin(row, col) {
+            const player = board[row][col];
+            const directions = [
+                { dr: 0, dc: 1 },   // Ngang
+                { dr: 1, dc: 0 },   // Dọc
+                { dr: 1, dc: 1 },   // Chéo chính
+                { dr: 1, dc: -1 }   // Chéo phụ
+            ];
+
+            for (const dir of directions) {
+                if (checkLine(row, col, dir.dr, dir.dc, player) || checkLine(row, col, -dir.dr, -dir.dc, player)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function checkLine(row, col, dr, dc, player) {
+            let count = 0;
+            for (let i = -4; i <= 4; i++) {
+                const r = row + i * dr;
+                const c = col + i * dc;
+                if (r >= 0 && r < boardSize && c >= 0 && c < boardSize && board[r][c] === player) {
+                    count++;
+                    if (count === 5) {
+                        return true;
+                    }
+                } else {
+                    count = 0;
+                }
+            }
+            return false;
+        }
+
+        function isBoardFull() {
+            return board.flat().every(cell => cell !== '');
+        }
+
+        function declareWinner() {
+            const elapsed = (performance.now() - startTime) / 1000;
+            messageDiv.textContent = `Người chơi ${currentPlayer} đã thắng! Thời gian: ${elapsed.toFixed(2)} giây`;
+            gameActive = false;
+            clearInterval(timerInterval);
+            restartBtn.style.display = 'block';
+        }
+
+        function declareDraw() {
+            const elapsed = (performance.now() - startTime) / 1000;
+            messageDiv.textContent = `Hòa cờ! Thời gian: ${elapsed.toFixed(2)} giây`;
+            gameActive = false;
+            clearInterval(timerInterval);
+            restartBtn.style.display = 'block';
+        }
+
+        // Handle restart
+        restartBtn.addEventListener('click', startGame);
+
+        // Start the game
+        startGame();
+    </script>
+</body>
+</html>
